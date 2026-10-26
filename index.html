@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PIN 社区工作室补贴</title>
+  <style>
+    :root { --bg: #07060f; --card: rgba(16, 18, 32, .78); --text: #f4fbff; --muted: #b7d0d8; --line: rgba(126, 240, 246, .18); --cyan: #1fc7d4; --gold: #e7c56a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+    body::before { content: ""; position: fixed; inset: -28px; z-index: 0; pointer-events: none; background-image: linear-gradient(rgba(126, 240, 246, .14) 1px, transparent 1px), linear-gradient(90deg, rgba(126, 240, 246, .14) 1px, transparent 1px); background-size: 28px 28px; mask-image: linear-gradient(180deg, #000, transparent 78%); animation: gridShift 16s linear infinite; }
+    .stage { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .stage i { position: absolute; border-radius: 50%; filter: blur(24px); opacity: .55; animation: drift 12s ease-in-out infinite; }
+    .stage i:nth-child(1) { width: 280px; height: 280px; left: -60px; top: 40px; background: rgba(31, 199, 212, .75); }
+    .stage i:nth-child(2) { width: 240px; height: 240px; right: -40px; top: 220px; background: rgba(122, 77, 255, .45); animation-delay: -4s; }
+    .stage i:nth-child(3) { width: 200px; height: 200px; left: 30%; bottom: -40px; background: rgba(231, 197, 106, .35); animation-delay: -7s; }
+    .stage b { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #7ef0f6; box-shadow: 0 0 10px #1fc7d4; animation: spark 7s linear infinite; }
+    .stage b:nth-child(4) { left: 12%; top: 70%; }
+    .stage b:nth-child(5) { left: 78%; top: 18%; animation-duration: 9s; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+    .stage b:nth-child(6) { left: 64%; top: 62%; animation-duration: 6s; animation-delay: -2s; }
+    header, main { position: relative; z-index: 1; }
+    header { position: sticky; top: 0; z-index: 21; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; background: rgba(7, 6, 15, .72); border-bottom: 1px solid var(--line); backdrop-filter: blur(16px); }
+    .wallet-wrap { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    #bnb { font-size: 14px; font-weight: 700; white-space: nowrap; }
+    #bnb:empty { display: none; }
+    #connect { margin: 0; height: 40px; padding: 0 16px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; background: var(--cyan); color: #042228; }
+    #connect.linked { background: rgba(255, 255, 255, .08); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+    #connect.wrong { background: #ed4b9e; color: #fff; }
+    #ident { display: none; width: 22px; height: 22px; border-radius: 50%; }
+    #connect.linked #ident { display: block; }
+    #walletMenu { position: absolute; right: 0; top: calc(100% + 8px); width: min(280px, calc(100vw - 24px)); padding: 16px; background: #161326; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+    #walletMenu[hidden] { display: none; }
+    #walletMenu b { display: block; margin-bottom: 8px; font-size: 14px; }
+    .addr-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #menuAddr { font-weight: 700; letter-spacing: .02em; }
+    #copyAddr, #switchWallet, #disconnect, #scanLink { display: flex; width: 100%; margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .06); color: var(--text); text-decoration: none; justify-content: center; }
+    #copyAddr { width: auto; margin: 0; padding: 6px 10px; }
+    #disconnect { background: transparent; color: #ed4b9e; }
+    #walletRole { margin: 10px 0 0; color: var(--gold); font-size: 13px; }
+    #walletNote { position: absolute; right: 0; top: calc(100% + 8px); width: min(280px, calc(100vw - 24px)); margin: 0; padding: 10px 12px; border-radius: 12px; background: #161326; color: #f0d7a2; font-size: 13px; }
+    #walletNote:empty { display: none; }
+    h1 { font-size: 20px; margin: 0; letter-spacing: .06em; }
+    main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+    section { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 18px; margin-bottom: 14px; box-shadow: 0 16px 40px rgba(0, 0, 0, .28); }
+    section::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: linear-gradient(120deg, transparent, rgba(31, 199, 212, .7), transparent 45%, rgba(231, 197, 106, .55), transparent 75%); background-size: 220% 220%; animation: borderFlow 6s linear infinite; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    p { margin: 0 0 10px; color: var(--muted); line-height: 1.6; }
+    label { display: block; margin: 10px 0 6px; font-size: 13px; font-weight: 600; }
+    input, select { width: 100%; max-width: 640px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; background: rgba(255, 255, 255, .06); color: var(--text); }
+    button { margin: 10px 8px 0 0; padding: 10px 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--text); font-weight: 650; cursor: pointer; }
+    button.primary { position: relative; overflow: hidden; background: var(--cyan); color: #042228; }
+    button.primary::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); transform: translateX(-130%); animation: sheen 2.8s ease-in-out infinite; pointer-events: none; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    pre { white-space: pre-wrap; background: rgba(0, 0, 0, .35); color: #e8eef8; padding: 12px; border-radius: 10px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 180px; }
+    .hero { text-align: center; padding: 28px 18px 22px; overflow: hidden; }
+    .orbit { width: 148px; height: 148px; margin: 0 auto 8px; position: relative; }
+    .orbit span { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(126, 240, 246, .55); border-top-color: transparent; animation: spin 8s linear infinite; }
+    .orbit span:last-of-type { inset: 16px; border-color: rgba(231, 197, 106, .75); border-bottom-color: transparent; animation-duration: 5s; animation-direction: reverse; }
+    .orbit b { position: absolute; inset: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(8, 12, 28, .9); box-shadow: 0 0 24px rgba(31, 199, 212, .45); letter-spacing: .14em; font-size: 18px; color: #f4fbff; }
+    .clock { display: flex; justify-content: center; gap: 10px; align-items: flex-end; }
+    .clock b { display: block; min-width: 72px; font-size: 56px; line-height: .9; letter-spacing: .04em; background: linear-gradient(90deg, #fff, #7ef0f6, #fff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: titleShift 4s linear infinite; }
+    .clock span { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+    .clock div { min-width: 72px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .rule-list { display: grid; gap: 10px; margin: 0 0 12px; }
+    .rule { display: grid; grid-template-columns: 42px 1fr; gap: 12px; align-items: start; padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(126, 240, 246, .12); }
+    .rule i { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-style: normal; font-weight: 700; color: #042228; background: linear-gradient(160deg, #7ef0f6, #e7c56a); }
+    .rule b { display: block; margin-bottom: 4px; color: var(--text); font-size: 14px; }
+    .rule p { margin: 0; font-size: 13px; }
+    #walletMenu:not([hidden]) ~ #walletNote { display: none; }
+    .seal { display: none; margin: 22px auto 0; max-width: 480px; padding: 18px 22px 16px; text-align: center; color: #f6e7bc; background: linear-gradient(180deg, rgba(48, 36, 14, .96), rgba(14, 12, 9, .96)); border: 1px solid #c6a15a; box-shadow: inset 0 0 0 5px rgba(12, 10, 7, .95), inset 0 0 0 6px rgba(198, 161, 90, .7); }
+    .seal.show { display: block; }
+    .seal b { display: block; font-family: "Songti SC", "SimSun", "STSong", serif; font-size: 22px; font-weight: 650; letter-spacing: .14em; line-height: 1.5; }
+    .seal i { display: block; width: 72px; height: 1px; margin: 10px auto 0; background: #c6a15a; font-style: normal; }
+    #userOut { margin: 12px 0 0; color: #f0d7a2; }
+    #userOut:empty { display: none; }
+    .stat { padding: 16px; border-radius: 18px; background: rgba(255, 255, 255, .04); animation: floaty 4.2s ease-in-out infinite; }
+    .stat:nth-child(2) { animation-delay: .6s; }
+    .stat span { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .stat b { display: block; margin-top: 8px; font-size: 28px; word-break: break-all; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes gridShift { to { background-position: 28px 28px; } }
+    @keyframes drift { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(36px, -24px, 0) scale(1.12); } }
+    @keyframes spark { 0% { transform: translateY(16px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-110px); opacity: 0; } }
+    @keyframes borderFlow { to { background-position: 220% 0; } }
+    @keyframes sheen { 0%, 58% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+    @keyframes titleShift { to { background-position: 200% 0; } }
+    @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @media (max-width: 640px) {
+      .clock b { min-width: 52px; font-size: 36px; }
+      .clock div, .clock b { min-width: 52px; }
+      .stats { grid-template-columns: 1fr; }
+      .seal b { font-size: 17px; letter-spacing: .08em; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" aria-hidden="true"><i></i><i></i><i></i><b></b><b></b><b></b></div>
+  <header>
+    <h1>PIN 社区工作室补贴</h1>
+    <div class="wallet-wrap" id="walletWrap">
+      <span id="bnb"></span>
+      <button id="connect" type="button"><i id="ident"></i><span id="connectLabel">连接钱包</span></button>
+      <div id="walletMenu" hidden>
+        <b>您的钱包</b>
+        <div class="addr-row"><span id="menuAddr"></span><button id="copyAddr" type="button">复制</button></div>
+        <a id="scanLink" href="https://bscscan.com" target="_blank" rel="noopener">在 BscScan 上查看</a>
+        <p id="walletRole" hidden>管理员</p>
+        <button id="switchWallet" type="button">更换账户</button>
+        <button id="disconnect" type="button">断开连接</button>
+      </div>
+      <p id="walletNote"></p>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="orbit" aria-hidden="true"><span></span><span></span><b>PIN</b></div>
+      <p>距离本月结算</p>
+      <div class="clock">
+        <div><b id="cdDays">00</b><span>天</span></div>
+        <div><b id="cdHours">00</b><span>时</span></div>
+        <div><b id="cdMinutes">00</b><span>分</span></div>
+        <div><b id="cdSeconds">00</b><span>秒</span></div>
+      </div>
+      <div id="seal" class="seal"><b>新生态白名单资格已激活</b><i></i></div>
+    </section>
+    <section>
+      <div class="stats">
+        <div class="stat"><span>总业绩</span><b id="totalU">-- U</b></div>
+        <div class="stat"><span>本月业绩</span><b id="monthU">-- U</b></div>
+        <div class="stat"><span>总有效下线地址数量</span><b id="totalMembers">--</b></div>
+        <div class="stat"><span>本月新增有效下线地址</span><b id="monthMembers">--</b></div>
+      </div>
+    </section>
+    <section id="userBox">
+      <h2>规则与玩法</h2>
+      <div class="rule-list">
+        <div class="rule"><i>1</i><div><b>报名</b><p>团队业绩满 1 万 U 即可报名，名额 1000 个，先到先得。报名成功奖励新生态白名单资格。</p></div></div>
+        <div class="rule"><i>2</i><div><b>防重</b><p>一条线下出现已报名工作室时，从该工作室截断。后面的新增不计入上级，前面的业绩仍算，再和其他线相加。</p></div></div>
+        <div class="rule"><i>3</i><div><b>达标</b><p>每个月新增业绩满 1 万 U，并且新增已质押地址满 30 个，即可达标。</p></div></div>
+      </div>
+      <p id="userOut"></p>
+      <button id="enroll" class="primary" type="button" hidden>报名</button>
+      <div id="claims"></div>
+    </section>
+    <section id="adminBox" hidden>
+      <h2>管理员发放</h2>
+      <p>选择已经结算的月份，把 PIN 打进补贴合约。同一个月可以分多次打入，合并后由该月达标地址平分。请在用户领取前完成 refresh，已经领走的份额不会追回。</p>
+      <div class="row">
+        <div>
+          <label>发放月份</label>
+          <select id="payMonth"></select>
+        </div>
+        <div>
+          <label>PIN 数量</label>
+          <input id="payAmt" placeholder="例如 1000" />
+        </div>
+      </div>
+      <button id="deposit" class="primary" type="button">发放补贴</button>
+      <div class="row">
+        <div>
+          <label>refresh 月份</label>
+          <select id="refMonth"></select>
+        </div>
+        <div>
+          <label>地址</label>
+          <input id="refUser" placeholder="0x..." />
+        </div>
+      </div>
+      <button id="refresh" type="button">refresh</button>
+      <pre id="adminOut">尚未操作</pre>
+    </section>
+  </main>
+  <script type="module">
+    import { SUBSIDY } from "./地址.js";
+    import { BrowserProvider, Contract, formatEther, parseEther, getAddress } from "https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm";
+    const $ = (id) => document.getElementById(id);
+    const PIN_ABI = ["function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)"];
+    const ABI = [
+      "function pin() view returns (address)",
+      "function stake() view returns (address)",
+      "function admin() view returns (address)",
+      "function currentMonth() view returns (uint32)",
+      "function periodSnap(address,uint32) view returns (uint256,uint256,uint32,bool)",
+      "function account(address) view returns (bool,bool,uint256,uint256,uint256)",
+      "function closedMonthCount() view returns (uint256)",
+      "function closedMonths(uint256) view returns (uint32)",
+      "function months(uint32) view returns (bool,uint256,uint256)",
+      "function qualified(uint32,address) view returns (bool)",
+      "function claimed(uint32,address) view returns (bool)",
+      "function shareOf(uint32,address) view returns (uint256)",
+      "function userMonthCount(address) view returns (uint256)",
+      "function userMonthAt(address,uint256) view returns (uint32)",
+      "function enroll()",
+      "function deposit(uint32,uint256)",
+      "function refresh(uint32,address)",
+      "function claim(uint32)"
+    ];
+    const BSC = { chainId: "0x38", chainName: "BNB Smart Chain", nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 }, rpcUrls: ["https://bsc-dataseed.binance.org"], blockExplorerUrls: ["https://bscscan.com"] };
+    function nextSettleAt() {
+      const bj = new Date(Date.now() + 8 * 3600 * 1000);
+      let year = bj.getUTCFullYear();
+      let month = bj.getUTCMonth() + 1;
+      month += 1;
+      if (month === 13) { year += 1; month = 1; }
+      return Date.UTC(year, month - 1, 1, 0, 0, 0) - 8 * 3600 * 1000;
+    }
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function tickCountdown() {
+      let diff = Math.max(0, nextSettleAt() - Date.now());
+      const days = Math.floor(diff / 86400000);
+      diff %= 86400000;
+      const hours = Math.floor(diff / 3600000);
+      diff %= 3600000;
+      const minutes = Math.floor(diff / 60000);
+      const seconds = Math.floor((diff % 60000) / 1000);
+      $("cdDays").textContent = pad(days);
+      $("cdHours").textContent = pad(hours);
+      $("cdMinutes").textContent = pad(minutes);
+      $("cdSeconds").textContent = pad(seconds);
+    }
+    tickCountdown();
+    setInterval(tickCountdown, 1000);
+    let provider, signer, c, me = "", busy = false, viewTicket = 0, wrongNet = false, userDisconnected = false, pendingAccounts, pendingChain = false;
+    function textOf(v) {
+      const t = formatEther(v);
+      if (!t.includes(".")) return t;
+      return t.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
+    }
+    function monthLabel(n) {
+      const s = String(n);
+      return s.slice(0, 4) + "年" + Number(s.slice(4)) + "月";
+    }
+    function errText(e) {
+      return e.shortMessage || e.reason || e.message || String(e);
+    }
+    function shortAddr(addr) {
+      return addr.slice(0, 6) + "..." + addr.slice(-4);
+    }
+    function note(text) {
+      $("walletNote").textContent = text || "";
+    }
+    function closeMenu() {
+      $("walletMenu").hidden = true;
+    }
+    function paintIdent(addr) {
+      const n = Number.parseInt(addr.slice(2, 8), 16);
+      $("ident").style.background = "linear-gradient(135deg, hsl(" + (n % 360) + " 70% 55%), hsl(" + ((n >> 8) % 360) + " 70% 42%))";
+    }
+    function paintWallet() {
+      const btn = $("connect");
+      if (!me) {
+        btn.className = "";
+        $("connectLabel").textContent = "连接钱包";
+        $("bnb").textContent = "";
+        $("walletRole").hidden = true;
+        closeMenu();
+        return;
+      }
+      paintIdent(me);
+      $("menuAddr").textContent = shortAddr(me);
+      $("scanLink").href = "https://bscscan.com/address/" + me;
+      if (wrongNet) {
+        btn.className = "wrong";
+        $("connectLabel").textContent = "切换网络";
+        closeMenu();
+        return;
+      }
+      btn.className = "linked";
+      $("connectLabel").textContent = shortAddr(me);
+    }
+    async function showBnb() {
+      if (!me || !provider || wrongNet) {
+        if (!me || wrongNet) $("bnb").textContent = "";
+        return;
+      }
+      try {
+        const raw = textOf(await provider.getBalance(me));
+        const parts = raw.split(".");
+        const frac = parts[1] ? parts[1].slice(0, 4).replace(/0+$/, "") : "";
+        $("bnb").textContent = (frac ? parts[0] + "." + frac : parts[0]) + " BNB";
+      } catch (e) { /* 余额读不到时不挡连接 */ }
+    }
+    function clearWallet() {
+      viewTicket += 1;
+      me = "";
+      wrongNet = false;
+      signer = null;
+      c = null;
+      provider = null;
+      note("");
+      paintWallet();
+      $("adminBox").hidden = true;
+      $("seal").classList.remove("show");
+      $("enroll").hidden = true;
+      $("claims").innerHTML = "";
+      $("userOut").textContent = "";
+      $("totalU").textContent = "-- U";
+      $("monthU").textContent = "-- U";
+      $("totalMembers").textContent = "--";
+      $("monthMembers").textContent = "--";
+    }
+    function subsidyAddr() {
+      if (!SUBSIDY || /^0x0{40}$/i.test(SUBSIDY)) throw new Error("补贴合约地址还没写进地址文件");
+      return getAddress(SUBSIDY);
+    }
+    async function ensureBsc() {
+      const net = await provider.getNetwork();
+      if (net.chainId === 56n) return;
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x38" }] });
+      } catch (e) {
+        const code = e.code ?? e.data?.originalError?.code;
+        const msg = String(e.message || "");
+        if (Number(code) === 4902 || msg.includes("4902")) {
+          await window.ethereum.request({ method: "wallet_addEthereumChain", params: [BSC] });
+          await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x38" }] });
+        } else throw e;
+      }
+      provider = new BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+    }
+    async function closedList() {
+      const n = Number(await c.closedMonthCount());
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(Number(await c.closedMonths(i)));
+      return out;
+    }
+    function fillMonths(list) {
+      for (const id of ["payMonth", "refMonth"]) {
+        const el = $(id);
+        const prev = el.value;
+        el.innerHTML = "";
+        for (const month of list) {
+          const opt = document.createElement("option");
+          opt.value = String(month);
+          opt.textContent = monthLabel(month);
+          el.appendChild(opt);
+        }
+        if (prev && list.some((month) => String(month) === prev)) el.value = prev;
+      }
+    }
+    function stale(ticket) { return ticket !== viewTicket; }
+    async function render() {
+      const ticket = viewTicket;
+      const admin = (await c.admin()).toLowerCase();
+      if (stale(ticket)) return;
+      const mine = me.toLowerCase();
+      const isAdmin = admin && admin !== "0x0000000000000000000000000000000000000000" && mine === admin;
+      $("walletRole").hidden = !isAdmin;
+      $("adminBox").hidden = !isAdmin;
+      paintWallet();
+      showBnb();
+      const info = await c.account(me);
+      if (stale(ticket)) return;
+      const enrolled = info[0];
+      const registered = info[1];
+      const teamU = info[2];
+      const members = info[3];
+      const seats = info[4];
+      const month = Number(await c.currentMonth());
+      if (stale(ticket)) return;
+      const snap = await c.periodSnap(me, month);
+      if (stale(ticket)) return;
+      $("totalU").textContent = textOf(teamU) + " U";
+      $("totalMembers").textContent = members.toString();
+      if (enrolled && snap[3]) {
+        const startU = snap[0];
+        const startMembers = snap[1];
+        const grown = teamU > startU ? teamU - startU : 0n;
+        const added = members > startMembers ? members - startMembers : 0n;
+        $("monthU").textContent = textOf(grown) + " U";
+        $("monthMembers").textContent = added.toString();
+      } else {
+        $("monthU").textContent = "报名后统计";
+        $("monthMembers").textContent = "报名后统计";
+      }
+      $("seal").classList.toggle("show", enrolled);
+      $("userOut").textContent = "报名名额 " + seats.toString() + " / 1000\n" + (registered ? "已在质押合约注册" : "尚未在质押合约注册");
+      $("enroll").hidden = enrolled || !registered || teamU < 10000n * 10n ** 18n || seats >= 1000n;
+      const count = Number(await c.userMonthCount(me));
+      if (stale(ticket)) return;
+      const claims = $("claims");
+      claims.innerHTML = "";
+      for (let i = 0; i < count; i++) {
+        const month = Number(await c.userMonthAt(me, i));
+        if (stale(ticket)) return;
+        const paid = (await c.months(month))[1];
+        if (stale(ticket)) return;
+        const got = await c.claimed(month, me);
+        if (stale(ticket)) return;
+        const share = await c.shareOf(month, me);
+        if (stale(ticket)) return;
+        const row = document.createElement("div");
+        const title = document.createElement("p");
+        if (got) title.textContent = monthLabel(month) + " 已领取";
+        else if (paid === 0n) title.textContent = monthLabel(month) + " 已达标，可领取补贴，待结算中";
+        else title.textContent = monthLabel(month) + " 可领取 " + textOf(share) + " PIN";
+        row.appendChild(title);
+        if (!got && share > 0n) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "primary";
+          btn.textContent = "领取" + monthLabel(month);
+          btn.onclick = () => doClaim(month);
+          row.appendChild(btn);
+        } else if (!got && paid === 0n) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.disabled = true;
+          btn.textContent = "领取";
+          row.appendChild(btn);
+        }
+        claims.appendChild(row);
+      }
+      if (isAdmin) {
+        const list = await closedList();
+        if (stale(ticket)) return;
+        fillMonths(list);
+        if (!list.length) $("adminOut").textContent = "还没有已结算的月份";
+      }
+    }
+    async function connect(ask) {
+      if (!window.ethereum) { note("未发现钱包"); return; }
+      if (busy) return;
+      busy = true;
+      userDisconnected = false;
+      let ticket = viewTicket;
+      try {
+        note("");
+        provider = new BrowserProvider(window.ethereum);
+        if (ask) {
+          try {
+            await window.ethereum.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+          } catch (e) {
+            const code = e.code ?? e.data?.originalError?.code;
+            const msg = String(e.message || "");
+            if (Number(code) === 4001 || /reject|denied|cancel/i.test(msg)) throw e;
+          }
+          await provider.send("eth_requestAccounts", []);
+        } else {
+          const existing = await provider.send("eth_accounts", []);
+          if (!existing.length) return;
+        }
+        signer = await provider.getSigner();
+        me = await signer.getAddress();
+        wrongNet = (await provider.getNetwork()).chainId !== 56n;
+        paintWallet();
+        await showBnb();
+        if (wrongNet) {
+          if (!ask) return;
+          await ensureBsc();
+          wrongNet = false;
+          signer = await provider.getSigner();
+          me = await signer.getAddress();
+          paintWallet();
+        }
+        viewTicket += 1;
+        ticket = viewTicket;
+        c = new Contract(subsidyAddr(), ABI, signer);
+        closeMenu();
+        await render();
+      } catch (e) {
+        if (ticket === viewTicket) note(errText(e));
+      } finally {
+        busy = false;
+        if (pendingAccounts) {
+          const queued = pendingAccounts;
+          pendingAccounts = undefined;
+          pendingChain = false;
+          adopt(queued);
+        } else if (pendingChain && me) {
+          pendingChain = false;
+          adopt([me]);
+        }
+      }
+    }
+    async function adopt(accounts) {
+      if (userDisconnected) return;
+      const next = String((accounts && accounts[0]) || "");
+      if (!next) {
+        if (me) clearWallet();
+        return;
+      }
+      let addr;
+      try { addr = getAddress(next); } catch (e) { return; }
+      if (busy) { pendingAccounts = accounts; return; }
+      provider = new BrowserProvider(window.ethereum);
+      let nowWrong = false;
+      try { nowWrong = (await provider.getNetwork()).chainId !== 56n; }
+      catch (e) { note(errText(e)); return; }
+      if (me && addr.toLowerCase() === me.toLowerCase() && nowWrong === wrongNet && c && !nowWrong) return;
+      userDisconnected = false;
+      viewTicket += 1;
+      const ticket = viewTicket;
+      me = addr;
+      wrongNet = nowWrong;
+      if (!nowWrong) signer = await provider.getSigner();
+      paintWallet();
+      if (nowWrong) {
+        $("bnb").textContent = "";
+        return;
+      }
+      await showBnb();
+      if (stale(ticket)) return;
+      try {
+        c = new Contract(subsidyAddr(), ABI, signer);
+        await render();
+      } catch (e) {
+        if (!stale(ticket)) note(errText(e));
+      }
+    }
+    async function switchChain() {
+      if (!window.ethereum || busy) return;
+      busy = true;
+      try {
+        note("");
+        provider = provider || new BrowserProvider(window.ethereum);
+        await ensureBsc();
+        wrongNet = false;
+        signer = await provider.getSigner();
+        me = await signer.getAddress();
+        viewTicket += 1;
+        paintWallet();
+        c = new Contract(subsidyAddr(), ABI, signer);
+        await showBnb();
+        await render();
+      } catch (e) {
+        note(errText(e));
+      } finally { busy = false; }
+    }
+    async function disconnect() {
+      userDisconnected = true;
+      closeMenu();
+      clearWallet();
+      try {
+        if (window.ethereum) {
+          await window.ethereum.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+        }
+      } catch (e) { /* 部分钱包不能取消授权，下次点连接再选账户 */ }
+    }
+    async function doClaim(month) {
+      if (busy) return;
+      busy = true;
+      try {
+        const tx = await c.claim(month);
+        await tx.wait();
+        await render();
+      } catch (e) {
+        if (me) $("userOut").textContent = errText(e);
+      } finally { busy = false; }
+    }
+    $("connect").onclick = () => {
+      if (wrongNet && me) { switchChain(); return; }
+      if (me && !userDisconnected) {
+        note("");
+        $("walletMenu").hidden = !$("walletMenu").hidden;
+        return;
+      }
+      connect(true);
+    };
+    $("switchWallet").onclick = () => { closeMenu(); connect(true); };
+    $("disconnect").onclick = () => disconnect();
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        try {
+          const box = document.createElement("textarea");
+          box.value = text;
+          box.setAttribute("readonly", "");
+          box.style.position = "fixed";
+          box.style.left = "-9999px";
+          document.body.appendChild(box);
+          box.select();
+          const ok = document.execCommand("copy");
+          box.remove();
+          return ok;
+        } catch (err) { return false; }
+      }
+    }
+    $("copyAddr").onclick = async () => {
+      if (!me) return;
+      const ok = await copyText(me);
+      $("copyAddr").textContent = ok ? "已复制" : "复制失败";
+      setTimeout(() => { $("copyAddr").textContent = "复制"; }, 1200);
+    };
+    document.addEventListener("click", (e) => {
+      if ($("walletMenu").hidden) return;
+      if ($("walletWrap").contains(e.target)) return;
+      closeMenu();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeMenu();
+    });
+    $("enroll").onclick = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const tx = await c.enroll();
+        await tx.wait();
+        await render();
+      } catch (e) {
+        if (me) $("userOut").textContent = errText(e);
+      } finally { busy = false; }
+    };
+    $("deposit").onclick = async () => {
+      if (busy) return;
+      const month = Number($("payMonth").value);
+      if (!month) { $("adminOut").textContent = "没有可发放的月份"; return; }
+      let amount;
+      try { amount = parseEther(String($("payAmt").value || "").trim().replace(/,/g, "")); }
+      catch (e) { $("adminOut").textContent = "数量须为普通数字"; return; }
+      if (amount <= 0n) { $("adminOut").textContent = "数量必须大于 0"; return; }
+      busy = true;
+      try {
+        const pinAddr = await c.pin();
+        const token = new Contract(pinAddr, PIN_ABI, signer);
+        const allowance = await token.allowance(me, subsidyAddr());
+        if (allowance < amount) {
+          const approveTx = await token.approve(subsidyAddr(), amount);
+          await approveTx.wait();
+        }
+        const tx = await c.deposit(month, amount);
+        await tx.wait();
+        $("payAmt").value = "";
+        $("adminOut").textContent = "已打入 " + monthLabel(month);
+        await render();
+      } catch (e) { $("adminOut").textContent = errText(e); }
+      finally { busy = false; }
+    };
+    $("refresh").onclick = async () => {
+      if (busy) return;
+      const month = Number($("refMonth").value);
+      let user;
+      try { user = getAddress($("refUser").value.trim()); }
+      catch (e) { $("adminOut").textContent = "地址格式不正确"; return; }
+      if (!month) { $("adminOut").textContent = "没有可加入的月份"; return; }
+      busy = true;
+      try {
+        const tx = await c.refresh(month, user);
+        await tx.wait();
+        $("adminOut").textContent = "已加入 " + monthLabel(month) + " 平分";
+        await render();
+      } catch (e) { $("adminOut").textContent = errText(e); }
+      finally { busy = false; }
+    };
+    let walletBooted = false;
+    function bootWallet() {
+      if (!window.ethereum) return;
+      if (!walletBooted) {
+        walletBooted = true;
+        window.ethereum.on?.("accountsChanged", (accounts) => {
+          if (userDisconnected) return;
+          if (busy) { pendingAccounts = accounts; return; }
+          adopt(accounts);
+        });
+        const onChain = () => {
+          if (userDisconnected || !me) return;
+          if (busy) { pendingChain = true; return; }
+          adopt([me]);
+        };
+        window.ethereum.on?.("chainChanged", onChain);
+      }
+      if (!me && !userDisconnected) connect(false);
+    }
+    bootWallet();
+    window.addEventListener("ethereum#initialized", bootWallet);
+    setTimeout(bootWallet, 800);
+  </script>
+</body>
+</html>
