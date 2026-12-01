@@ -131,7 +131,7 @@
         <div class="stat"><span>总业绩</span><b id="totalU">-- U</b></div>
         <div class="stat"><span>本月业绩</span><b id="monthU">-- U</b></div>
         <div class="stat"><span>总有效下线地址数量</span><b id="totalMembers">--</b></div>
-        <div class="stat"><span>本月新增有效下线地址</span><b id="monthMembers">--</b></div>
+        <div class="stat"><span>本月新增已质押地址</span><b id="monthMembers">--</b></div>
       </div>
     </section>
     <section id="userBox">
@@ -175,7 +175,7 @@
   </main>
   <script type="module">
     import { SUBSIDY } from "./地址.js";
-    import { BrowserProvider, Contract, formatEther, parseEther, getAddress } from "https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm";
+    import { BrowserProvider, Contract, formatEther, parseEther, getAddress, id } from "https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm";
     const $ = (id) => document.getElementById(id);
     const PIN_ABI = ["function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)"];
     const ABI = [
@@ -196,8 +196,18 @@
       "function enroll()",
       "function deposit(uint32,uint256)",
       "function refresh(uint32,address)",
-      "function claim(uint32)"
+      "function claim(uint32)",
+      "function studioCount() view returns (uint256)",
+      "function studios(uint256) view returns (address)",
+      "function enrollDay(address) view returns (uint32)"
     ];
+    const STAKE_ABI = [
+      "function users(address) view returns (address,bool,bool,uint256,uint256,uint256,uint32,uint256,uint256)",
+      "function userOrders(address,uint256) view returns (uint256)",
+      "function orders(uint256) view returns (uint256,uint256,uint256,uint32,uint16,uint16,uint16,uint16,uint16,uint16,uint16,uint16,uint16,bool)"
+    ];
+    const STAKE_EVENT = id("StakeCredited(address,uint256,uint16,uint256,bytes32)");
+    const ZERO = "0x0000000000000000000000000000000000000000";
     const BSC = { chainId: "0x38", chainName: "BNB Smart Chain", nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 }, rpcUrls: ["https://bsc-dataseed.binance.org"], blockExplorerUrls: ["https://bscscan.com"] };
     function nextSettleAt() {
       const bj = new Date(Date.now() + 8 * 3600 * 1000);
@@ -342,6 +352,158 @@
         if (prev && list.some((month) => String(month) === prev)) el.value = prev;
       }
     }
+    function bjDay(ms = Date.now()) {
+      return Math.floor((Math.floor(ms / 1000) + 8 * 3600) / 86400);
+    }
+    function cacheKey(studio, month) {
+      return "pin-subsidy-stakes:" + studio.toLowerCase() + ":" + month;
+    }
+    function readCache(studio, month) {
+      try {
+        const raw = localStorage.getItem(cacheKey(studio, month));
+        if (!raw) return { scanned: 0, days: {}, refs: {}, pending: [] };
+        const data = JSON.parse(raw);
+        if (!data || typeof data.days !== "object" || typeof data.refs !== "object") return { scanned: 0, days: {}, refs: {}, pending: [] };
+        return {
+          scanned: Number(data.scanned) || 0,
+          days: data.days,
+          refs: data.refs,
+          pending: Array.isArray(data.pending) ? data.pending : [],
+        };
+      } catch (e) {
+        return { scanned: 0, days: {}, refs: {}, pending: [] };
+      }
+    }
+    function writeCache(studio, month, data) {
+      try { localStorage.setItem(cacheKey(studio, month), JSON.stringify(data)); } catch (e) { /* 隐私模式写不进缓存，下次再统计 */ }
+    }
+    async function blockAt(ts) {
+      let hi = await provider.getBlockNumber();
+      const head = await provider.getBlock(hi);
+      if (Number(head.timestamp) < ts) return hi + 1;
+      let lo = 1;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        const block = await provider.getBlock(mid);
+        if (Number(block.timestamp) < ts) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    }
+    async function enrollMap() {
+      const n = Number(await c.studioCount());
+      const map = {};
+      for (let i = 0; i < n; i++) {
+        const addr = await c.studios(i);
+        map[addr.toLowerCase()] = Number(await c.enrollDay(addr));
+      }
+      return map;
+    }
+    async function stakeLogs(stakeAddr, from, to, ticket, onStep) {
+      let step = 2000;
+      let cur = from;
+      let waits = 0;
+      const found = [];
+      while (cur <= to) {
+        if (stale(ticket)) return null;
+        const stop = Math.min(to, cur + step - 1);
+        try {
+          const part = await provider.getLogs({ address: stakeAddr, fromBlock: cur, toBlock: stop, topics: [STAKE_EVENT] });
+          for (const ev of part) {
+            if (ev.topics && ev.topics.length > 1) found.push(getAddress("0x" + String(ev.topics[1]).slice(-40)));
+          }
+          cur = stop + 1;
+          waits = 0;
+          if (onStep) onStep(cur, to);
+        } catch (e) {
+          const text = String(e.shortMessage || e.message || e).toLowerCase();
+          const range = text.includes("block range") || text.includes("too large") || text.includes("more than") || text.includes("query returned");
+          const limited = text.includes("too many request") || text.includes("rate limit") || text.includes("http 429");
+          if (!range && limited && waits < 5) {
+            waits += 1;
+            await new Promise((r) => setTimeout(r, 600 * waits));
+            continue;
+          }
+          waits = 0;
+          if (step <= 200) throw e;
+          step = Math.max(Math.floor(step / 2), 200);
+        }
+      }
+      return found;
+    }
+    async function countNewStakes(studio, month, snapDay, ticket) {
+      const endDay = bjDay(nextSettleAt());
+      const enrolled = await enrollMap();
+      if (stale(ticket)) return null;
+      const stakeAddr = await c.stake();
+      const stake = new Contract(stakeAddr, STAKE_ABI, provider);
+      const startTs = snapDay * 86400 - 8 * 3600;
+      const fromBlock = await blockAt(startTs);
+      if (stale(ticket)) return null;
+      const head = await provider.getBlockNumber();
+      const saved = readCache(studio, month);
+      const days = saved.days;
+      const refs = saved.refs;
+      let cursor = Math.max(saved.scanned + 1, fromBlock);
+      let addrs = [];
+      if (cursor <= head) {
+        addrs = await stakeLogs(stakeAddr, cursor, head, ticket, (at, end) => {
+          if (stale(ticket)) return;
+          const span = Math.max(1, end - fromBlock);
+          const pct = Math.min(99, Math.floor(((at - fromBlock) / span) * 100));
+          $("monthMembers").textContent = "统计中 " + pct + "%";
+        });
+        if (!addrs) return null;
+        saved.scanned = head;
+      }
+      const todo = [];
+      for (const addr of addrs.concat(saved.pending || [])) {
+        const key = String(addr).toLowerCase();
+        if (days[key] != null || todo.includes(key)) continue;
+        todo.push(key);
+      }
+      const still = [];
+      for (const key of todo) {
+        try {
+          const oid = await stake.userOrders(key, 0);
+          const order = await stake.orders(oid);
+          days[key] = Number(order[3]);
+        } catch (e) {
+          still.push(key);
+        }
+        if (stale(ticket)) return null;
+      }
+      saved.pending = still;
+      writeCache(studio, month, saved);
+      async function refOf(addr) {
+        const key = addr.toLowerCase();
+        if (refs[key]) return refs[key];
+        const row = await stake.users(addr);
+        refs[key] = getAddress(row[0]);
+        return refs[key];
+      }
+      let count = 0;
+      const seen = new Set();
+      for (const key of Object.keys(days)) {
+        const day = days[key];
+        if (!(snapDay <= day && day < endDay) || seen.has(key)) continue;
+        seen.add(key);
+        let p = await refOf(key);
+        let guard = 0;
+        while (p && p.toLowerCase() !== ZERO && guard < 80) {
+          guard += 1;
+          const started = enrolled[p.toLowerCase()] || 0;
+          if (started && started <= day) {
+            if (p.toLowerCase() === studio.toLowerCase()) count += 1;
+            break;
+          }
+          p = await refOf(p);
+          if (stale(ticket)) return null;
+        }
+      }
+      writeCache(studio, month, saved);
+      return count;
+    }
     function stale(ticket) { return ticket !== viewTicket; }
     async function render() {
       const ticket = viewTicket;
@@ -368,11 +530,15 @@
       $("totalMembers").textContent = members.toString();
       if (enrolled && snap[3]) {
         const startU = snap[0];
-        const startMembers = snap[1];
         const grown = teamU > startU ? teamU - startU : 0n;
-        const added = members > startMembers ? members - startMembers : 0n;
         $("monthU").textContent = textOf(grown) + " U";
-        $("monthMembers").textContent = added.toString();
+        $("monthMembers").textContent = "统计中";
+        countNewStakes(me, month, Number(snap[2]), ticket).then((n) => {
+          if (stale(ticket) || n == null) return;
+          $("monthMembers").textContent = String(n);
+        }).catch(() => {
+          if (!stale(ticket)) $("monthMembers").textContent = "统计失败";
+        });
       } else {
         $("monthU").textContent = "报名后统计";
         $("monthMembers").textContent = "报名后统计";
@@ -396,7 +562,7 @@
         const row = document.createElement("div");
         const title = document.createElement("p");
         if (got) title.textContent = monthLabel(month) + " 已领取";
-        else if (paid === 0n) title.textContent = monthLabel(month) + " 已达标，可领取补贴，待结算中";
+        else if (paid === 0n) title.textContent = monthLabel(month) + " 已达标。补贴还没打入，暂时不能领取";
         else title.textContent = monthLabel(month) + " 可领取 " + textOf(share) + " PIN";
         row.appendChild(title);
         if (!got && share > 0n) {
