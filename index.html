@@ -373,8 +373,9 @@
         const ymd = Number(await daily.yesterdayYmd());
         const updated = Number(await daily.updatedAt());
         if (stale(ticket)) return;
-        $("monthMembers").textContent = String(row[3]);
-        $("ydayMembers").textContent = String(row[4]);
+        const rowMonth = Number(row[0]);
+        $("monthMembers").textContent = rowMonth === dataMonth ? String(row[3]) : "0";
+        $("ydayMembers").textContent = rowMonth === dataMonth ? String(row[4]) : "0";
         const ymdText = String(ymd).padStart(8, "0");
         const when = new Date((updated + 8 * 3600) * 1000);
         const p = (n) => String(n).padStart(2, "0");
@@ -382,7 +383,7 @@
         $("monthNote").textContent = "每日 0 点后自动更新本月新增质押人数。更新于 " + updatedText + "。前一天是 " + ymdText.slice(0, 4) + "-" + ymdText.slice(4, 6) + "-" + ymdText.slice(6, 8) + "。";
       } catch (e) {
         if (stale(ticket)) return;
-        $("monthNote").textContent = "今天的人数还没写上链。每天 0 点后自动更新。";
+        $("monthNote").textContent = "人数暂时读不到，请稍后再打开。";
       }
     }
     async function render() {
